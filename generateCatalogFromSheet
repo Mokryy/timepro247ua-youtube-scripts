@@ -1,0 +1,114 @@
+function generateCatalogFromSheet() {
+  // ==========================================
+  // ⚙️ БЛОК НАЛАШТУВАНЬ
+  // ==========================================
+  
+  const CONFIG = {
+    // Встав сюди ID твоєї презентації
+    presentationId: '1FzsgbHf-Hkp5jdtK8F81PdOnIZfjWFbDZZUi6QXNmUw', 
+    sheetName: 'Номенклатура',                                     
+    range: 'C4:C21',                                               
+    templateSlideNumber: 2, // 2-й слайд буде заповнений першим
+    
+    // Координати зображення (підганяй під червону рамку)
+    imgPosition: {
+      left: 50,    
+      top: 70,    
+      width: 620,  
+      height: 220  
+    }
+  };
+
+  // ==========================================
+  // 🚀 ОСНОВНИЙ КОД
+  // ==========================================
+  const ui = SpreadsheetApp.getUi();
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.sheetName);
+  
+  if (!sheet) {
+    ui.alert('Помилка', 'Аркуш "' + CONFIG.sheetName + '" не знайдено!', ui.ButtonSet.OK);
+    return;
+  }
+
+  const range = sheet.getRange(CONFIG.range);
+  const values = range.getValues();
+  const formulas = range.getFormulas(); 
+  
+  let pres;
+  try {
+    pres = SlidesApp.openById(CONFIG.presentationId);
+  } catch (e) {
+    ui.alert('Помилка', 'Не вдалося відкрити презентацію. Перевір presentationId.', ui.ButtonSet.OK);
+    return;
+  }
+
+  const slides = pres.getSlides();
+  if (slides.length < CONFIG.templateSlideNumber) {
+    ui.alert('Помилка', 'Слайд-шаблон під номером ' + CONFIG.templateSlideNumber + ' не знайдено!', ui.ButtonSet.OK);
+    return;
+  }
+  
+  const templateSlide = slides[CONFIG.templateSlideNumber - 1];
+  
+  // Робимо тимчасову "чисту" копію шаблону для розмноження наступних слайдів
+  const pristineTemplate = templateSlide.duplicate();
+  
+  let isFirstValidItem = true;
+  let successCount = 0;
+  let insertIndex = CONFIG.templateSlideNumber; // Куди вставляти наступний слайд (одразу після шаблону)
+
+  for (let i = 0; i < values.length; i++) {
+    let url = values[i][0].toString().trim();
+    let formula = formulas[i][0].toString().trim();
+    
+    if (formula.toUpperCase().includes('IMAGE')) {
+      const match = formula.match(/"([^"]+)"/); 
+      if (match) url = match[1];
+    }
+
+    if (!url) continue; 
+
+    try {
+      let blob = null;
+
+      if (url.includes('drive.google.com')) {
+        const fileIdMatch = url.match(/[-\w]{25,}/); 
+        if (fileIdMatch) {
+          blob = DriveApp.getFileById(fileIdMatch[0]).getBlob();
+        }
+      } else {
+        blob = UrlFetchApp.fetch(url).getBlob();
+      }
+
+      if (blob) {
+        let targetSlide;
+        
+        if (isFirstValidItem) {
+          // Перша картинка йде прямо в оригінальний 2-й слайд
+          targetSlide = templateSlide;
+          isFirstValidItem = false;
+        } else {
+          // Наступні - створюємо з чистої копії і ставимо по черзі
+          targetSlide = pres.insertSlide(insertIndex, pristineTemplate);
+          insertIndex++;
+        }
+        
+        targetSlide.insertImage(
+          blob, 
+          CONFIG.imgPosition.left, 
+          CONFIG.imgPosition.top, 
+          CONFIG.imgPosition.width, 
+          CONFIG.imgPosition.height
+        );
+        successCount++;
+      }
+    } catch (e) {
+      Logger.log('Помилка з файлом: ' + url + ' | ' + e.message);
+    }
+  }
+  
+  // Прибираємо за собою: видаляємо тимчасовий чистий слайд
+  pristineTemplate.remove();
+  
+  ui.alert('✅ Готово!', 'Успішно додано товарів: ' + successCount, ui.ButtonSet.OK);
+}
