@@ -1,0 +1,80 @@
+function fillTextFromNotes() {
+  // ==========================================
+  // ⚙️ БЛОК НАЛАШТУВАНЬ ДЛЯ ТЕКСТІВ
+  // ==========================================
+  const CONFIG = {
+    presentationId: '1FzsgbHf-Hkp5jdtK8F81PdOnIZfjWFbDZZUi6QXNmUw', // Свій ID презентації
+    sheetName: 'Номенклатура',                                     
+    idRange: 'A4:A21',      // Діапазон з ID (для пошуку)
+    nameRange: 'D4:D21',    // Діапазон з текстом, який треба вставити (наприклад, назва)
+    altTextName: 'price'     // Маркер, який ти вписав у Додаткові параметри -> Назва
+  };
+
+  const ui = SpreadsheetApp.getUi();
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.sheetName);
+  
+  if (!sheet) {
+    ui.alert('Помилка', 'Аркуш "' + CONFIG.sheetName + '" не знайдено!', ui.ButtonSet.OK);
+    return;
+  }
+
+  // 1. Беремо масиви даних з таблиці
+  const ids = sheet.getRange(CONFIG.idRange).getValues();
+  const names = sheet.getRange(CONFIG.nameRange).getValues();
+  
+  // 2. Створюємо словник (Map) для миттєвого пошуку: ID -> Назва
+  const dataMap = {};
+  for (let i = 0; i < ids.length; i++) {
+    let id = ids[i][0].toString().trim();
+    let name = names[i][0].toString().trim();
+    
+    // Якщо є ID, записуємо його пару
+    if (id) {
+      dataMap[id] = name;
+    }
+  }
+
+  // 3. Відкриваємо презентацію
+  let pres;
+  try {
+    pres = SlidesApp.openById(CONFIG.presentationId);
+  } catch (e) {
+    ui.alert('Помилка', 'Не вдалося відкрити презентацію.', ui.ButtonSet.OK);
+    return;
+  }
+
+  const slides = pres.getSlides();
+  let updateCount = 0;
+
+  // 4. Проходимо по всіх слайдах презентації
+  for (let s = 0; s < slides.length; s++) {
+    let slide = slides[s];
+    
+    // Читаємо нотатки доповідача
+    let notesShape = slide.getNotesPage().getSpeakerNotesShape();
+    if (!notesShape) continue;
+    
+    // Беремо текст з нотаток (це наш ID)
+    let slideId = notesShape.getText().asString().trim(); 
+    
+    // Якщо такий ID знайдено в нашому словнику з таблиці
+    if (dataMap[slideId]) {
+      let targetText = dataMap[slideId];
+      
+      // Перебираємо всі елементи (фігури, текстові поля) на слайді
+      let shapes = slide.getShapes();
+      for (let k = 0; k < shapes.length; k++) {
+        let shape = shapes[k];
+        
+        // Перевіряємо, чи збігається Альтернативний текст (Назва або Опис) з нашим маркером 'name'
+        if (shape.getTitle() === CONFIG.altTextName || shape.getDescription() === CONFIG.altTextName) {
+          // Вставляємо нову назву зі збереженням шрифтів та стилів!
+          shape.getText().setText(targetText);
+          updateCount++;
+        }
+      }
+    }
+  }
+  
+  ui.alert('✅ Готово!', 'Успішно оновлено текстових полів: ' + updateCount, ui.ButtonSet.OK);
+}
