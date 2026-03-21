@@ -4,10 +4,10 @@ function generateCatalogFromSheet() {
   // ==========================================
   
   const CONFIG = {
-    presentationId: '1FzsgbHf-Hkp5jdtK8F81PdOnIZfjWFbDZZUi6QXNmUw', // Не забудь вставити свій ID
+    presentationId: '1uWYnj1pNBt0ysVn-ZETl3MoG0tYbHOO9-3mTttNhOn4', // Не забудь вставити свій ID
     sheetName: 'Номенклатура',                                     
     imageRange: 'C4:C21',   // Діапазон з картинками або лінками                                            
-    idRange: 'A4:A21',      // 🔥 Діапазон з ID товарів (артикулами)
+    idRange: 'A4:A21',      // Діапазон з ID товарів (артикулами)
     templateSlideNumber: 2, 
     
     imgPosition: {
