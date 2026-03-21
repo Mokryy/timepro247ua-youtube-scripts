@@ -1,0 +1,72 @@
+function copyTextBoxesToAllSlides() {
+  // ==========================================
+  // ⚙️ БЛОК НАЛАШТУВАНЬ
+  // ==========================================
+  const CONFIG = {
+    presentationId: '1uWYnj1pNBt0ysVn-ZETl3MoG0tYbHOO9-3mTttNhOn4',
+    sourceSlideNumber: 2 // Номер слайда, з якого беремо поля (2 - це другий слайд)
+  };
+
+  try {
+    Logger.log('1. Відкриваємо презентацію...');
+    const pres = SlidesApp.openById(CONFIG.presentationId);
+    const slides = pres.getSlides();
+
+    // Перевіряємо, чи взагалі існує слайд з таким номером
+    if (CONFIG.sourceSlideNumber < 1 || CONFIG.sourceSlideNumber > slides.length) {
+      Logger.log('❌ Помилка: Слайд номер ' + CONFIG.sourceSlideNumber + ' не знайдено!');
+      return;
+    }
+
+    // 2. Беремо слайд-донор (в коді нумерація починається з 0, тому віднімаємо 1)
+    const sourceSlide = slides[CONFIG.sourceSlideNumber - 1];
+    const elements = sourceSlide.getPageElements();
+    const elementsToCopy = [];
+
+    Logger.log('2. Шукаємо текстові поля з текстом заміщення...');
+    for (let i = 0; i < elements.length; i++) {
+      let el = elements[i];
+      
+      // Перевіряємо, чи це фігура (SHAPE)
+      if (el.getPageElementType() === SlidesApp.PageElementType.SHAPE) {
+        let title = el.getTitle() || '';
+        let desc = el.getDescription() || '';
+        
+        // Відбираємо тільки ті фігури, у яких є Альтернативний текст (Назва або Опис)
+        if (title !== '' || desc !== '') {
+          elementsToCopy.push(el);
+        }
+      }
+    }
+
+    if (elementsToCopy.length === 0) {
+      Logger.log('⚠️ На слайді-донорі не знайдено полів із текстом заміщення. Копіювати нічого.');
+      return;
+    }
+
+    Logger.log('Знайдено елементів для копіювання: ' + elementsToCopy.length);
+    let pastedCount = 0;
+
+    Logger.log('3. Розмножуємо елементи на інші слайди...');
+    // Проходимо по ВСІХ слайдах презентації
+    for (let s = 0; s < slides.length; s++) {
+      // Пропускаємо наш слайд-донор, щоб не вставити копії поверх оригіналів!
+      if (s === (CONFIG.sourceSlideNumber - 1)) continue;
+
+      let currentSlide = slides[s];
+
+      // Вставляємо кожен знайдений елемент
+      for (let k = 0; k < elementsToCopy.length; k++) {
+        // Команда insertPageElement повністю копіює елемент: позицію, текст, шрифти та Alt Text
+        currentSlide.insertPageElement(elementsToCopy[k]);
+        pastedCount++;
+      }
+    }
+
+    pres.saveAndClose();
+    Logger.log('✅ ГОТОВО! Елементи успішно розмножено. Всього вставлено копій: ' + pastedCount);
+
+  } catch (error) {
+    Logger.log('❌ Виникла помилка: ' + error.toString());
+  }
+}
