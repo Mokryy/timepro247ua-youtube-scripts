@@ -1,0 +1,27 @@
+function updateCatalogPDF() {
+  // =================================================================
+  // ⚙️ БЛОК НАЛАШТУВАНЬ (Змінювати тільки тут)
+  // =================================================================
+  var sourcePresId = '1uWYnj1pNBt0ysVn-ZETl3MoG0tYbHOO9-3mTttNhOn4'; 
+  var targetPdfId = '1SIyB368m811UuG6Y8SQFj_264TztSQ18';
+  // =================================================================
+  
+  try {
+    Logger.log('1. Отримуємо презентацію та генеруємо PDF...');
+    // Беремо оригінальну презентацію і одразу конвертуємо її в "згусток" PDF
+    var sourceFile = DriveApp.getFileById(sourcePresId);
+    var pdfBlob = sourceFile.getAs(MimeType.PDF);
+    
+    Logger.log('2. Перезаписуємо існуючий PDF-файл...');
+    // ВАЖЛИВО: для цього кроку має бути увімкнений Drive API у розділі "Служби" (Services)
+    Drive.Files.update({
+      title: DriveApp.getFileById(targetPdfId).getName(),
+      mimeType: MimeType.PDF
+    }, targetPdfId, pdfBlob);
+    
+    Logger.log('✅ УСПІХ! Увесь каталог оновлено. Посилання збережено.');
+    
+  } catch (error) {
+    Logger.log('❌ Виникла помилка: ' + error.toString());
+  }
+}
