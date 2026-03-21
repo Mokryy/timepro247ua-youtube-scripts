@@ -3,78 +3,84 @@ function fillTextFromNotes() {
   // ⚙️ БЛОК НАЛАШТУВАНЬ ДЛЯ ТЕКСТІВ
   // ==========================================
   const CONFIG = {
-    presentationId: '1FzsgbHf-Hkp5jdtK8F81PdOnIZfjWFbDZZUi6QXNmUw', // Свій ID презентації
+    presentationId: '1uWYnj1pNBt0ysVn-ZETl3MoG0tYbHOO9-3mTttNhOn4', 
     sheetName: 'Номенклатура',                                     
-    idRange: 'A4:A21',      // Діапазон з ID (для пошуку)
-    nameRange: 'D4:D21',    // Діапазон з текстом, який треба вставити (наприклад, назва)
-    altTextName: 'price'     // Маркер, який ти вписав у Додаткові параметри -> Назва
+    idRange: 'A4:A21', // Головний діапазон з ID для пошуку
+    
+    // СПИСОК УСІХ ДІАПАЗОНІВ ТА МІТОК (можна додавати скільки завгодно)
+    fields: [
+      { range: 'E4:E21', altTextName: 'price' },    // Ціна
+      { range: 'F4:F21', altTextName: 'avibility' }    // Статус (в наявності чи ні)
+      // Щоб додати ще одне поле, просто поставте кому вище і скопіюйте рядок
+    ]
   };
 
-  const ui = SpreadsheetApp.getUi();
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.sheetName);
-  
-  if (!sheet) {
-    ui.alert('Помилка', 'Аркуш "' + CONFIG.sheetName + '" не знайдено!', ui.ButtonSet.OK);
-    return;
-  }
+  if (!sheet) return;
 
-  // 1. Беремо масиви даних з таблиці
+  // 1. Беремо ID з таблиці
   const ids = sheet.getRange(CONFIG.idRange).getValues();
-  const names = sheet.getRange(CONFIG.nameRange).getValues();
   
-  // 2. Створюємо словник (Map) для миттєвого пошуку: ID -> Назва
+  // 2. Збираємо дані з усіх вказаних діапазонів
+  const fieldData = [];
+  for (let i = 0; i < CONFIG.fields.length; i++) {
+    fieldData.push({
+      altTextName: CONFIG.fields[i].altTextName,
+      values: sheet.getRange(CONFIG.fields[i].range).getValues()
+    });
+  }
+  
+  // 3. Створюємо "супер-словник" (ID -> {name: "Телефон", price: "500", status: "Є"})
   const dataMap = {};
   for (let i = 0; i < ids.length; i++) {
     let id = ids[i][0].toString().trim();
-    let name = names[i][0].toString().trim();
-    
-    // Якщо є ID, записуємо його пару
     if (id) {
-      dataMap[id] = name;
+      dataMap[id] = {}; // Створюємо комірку для цього ID
+      
+      // Записуємо туди всі значення з наших колонок
+      for (let j = 0; j < fieldData.length; j++) {
+        let field = fieldData[j];
+        dataMap[id][field.altTextName] = field.values[i][0].toString().trim();
+      }
     }
   }
 
-  // 3. Відкриваємо презентацію
+  // 4. Відкриваємо презентацію
   let pres;
   try {
     pres = SlidesApp.openById(CONFIG.presentationId);
   } catch (e) {
-    ui.alert('Помилка', 'Не вдалося відкрити презентацію.', ui.ButtonSet.OK);
     return;
   }
 
   const slides = pres.getSlides();
-  let updateCount = 0;
 
-  // 4. Проходимо по всіх слайдах презентації
+  // 5. Проходимо по слайдах і заповнюємо всі знайдені поля
   for (let s = 0; s < slides.length; s++) {
     let slide = slides[s];
     
-    // Читаємо нотатки доповідача
     let notesShape = slide.getNotesPage().getSpeakerNotesShape();
     if (!notesShape) continue;
     
-    // Беремо текст з нотаток (це наш ID)
     let slideId = notesShape.getText().asString().trim(); 
     
-    // Якщо такий ID знайдено в нашому словнику з таблиці
+    // Якщо для цього ID є дані в таблиці
     if (dataMap[slideId]) {
-      let targetText = dataMap[slideId];
+      let slideData = dataMap[slideId]; // Беремо всі дані цього товару
       
-      // Перебираємо всі елементи (фігури, текстові поля) на слайді
       let shapes = slide.getShapes();
       for (let k = 0; k < shapes.length; k++) {
         let shape = shapes[k];
+        let altTitle = shape.getTitle() || '';
+        let altDesc = shape.getDescription() || '';
         
-        // Перевіряємо, чи збігається Альтернативний текст (Назва або Опис) з нашим маркером 'name'
-        if (shape.getTitle() === CONFIG.altTextName || shape.getDescription() === CONFIG.altTextName) {
-          // Вставляємо нову назву зі збереженням шрифтів та стилів!
-          shape.getText().setText(targetText);
-          updateCount++;
+        // Перевіряємо кожне поле з наших налаштувань (name, price, status...)
+        for (let fieldName in slideData) {
+          if (altTitle === fieldName || altDesc === fieldName) {
+            shape.getText().setText(slideData[fieldName]);
+          }
         }
       }
     }
   }
-  
-  ui.alert('✅ Готово!', 'Успішно оновлено текстових полів: ' + updateCount, ui.ButtonSet.OK);
 }
